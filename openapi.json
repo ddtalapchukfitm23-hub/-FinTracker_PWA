@@ -1,0 +1,2816 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Open banking Privatbank (MVP)",
+    "description": "API надання згоди і доступу до рахунків користувача платіжних послуг",
+    "version": "0.1"
+  },
+  "servers": [
+    {
+      "url": "https://test.openbanking.privatbank.ua/api/mvp0"
+    }
+  ],
+  "paths": {
+    "/v2/consents/account-access": {
+      "post": {
+        "tags": [
+          "01. Робота зі згодами"
+        ],
+        "summary": "Запит на згоду на отримання відомостей з рахунку (Consent Request for Account Information)",
+        "operationId": "01-create-consent",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-ID",
+            "in": "header",
+            "description": "Ідентифікатор PSU в клієнтському інтерфейсі ASPSP (на MVP0 - це IBAN)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- incorrect_client_info — Некоректні дані клієнта\n- no_PB_client — Клієнт не являється клієнтом Приватбанку\n- temporarily_unavailable — OpenBanking тимчасово не доступний\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "no_PB_client": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Клієнт не являється клієнтом Приватбанку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "incorrect_client_info": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Некоректні дані клієнта",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": " - client_limits — Клієнт має деяке обмеження в обслуговуванні",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "client_limits": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Клієнт має деяке обмеження в обслуговуванні",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "- temporarily_unavailable — OpenBanking тимчасово не доступний\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "INTERNAL_SERVER_ERROR",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/consents/account-access/{consentId}/authorisations": {
+      "post": {
+        "tags": [
+          "01. Робота зі згодами"
+        ],
+        "summary": "Явний старт авторизації згоди (Explicit Start of the Authorisation Process) - Decoupled SCA Approach",
+        "operationId": "02-authorize-consent",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "consentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentAuthorizeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_unknown — Згода не знайдена\n- SCA_already_exist — SCA вже створений\n- AFS_error — Сервіс AFS повернув помилку\n- temporarily_unavailable — OpenBanking тимчасово не доступний\n- sca_invalid — SCA invalid\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "sca_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "SCA_INVALID",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_UNKNOWN",
+                          "text": "Згода не знайдена",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "AFS_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "TOO_MANY_REQUESTS",
+                          "text": "Сервіс AFS повернув помилку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- resource_expired — Згода протермінована",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "resource_expired": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_EXPIRED",
+                          "text": "Згода протермінована",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "- temporarily_unavailable — OpenBanking тимчасово не доступний\n- user_msg — Неможливо повідомити користувача\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "INTERNAL_SERVER_ERROR",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "user_msg": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "SERVICE_INVALID",
+                          "text": "Неможливо повідомити користувача. Згода відхилена.",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/consents/account-access/{consentId}": {
+      "get": {
+        "tags": [
+          "01. Робота зі згодами"
+        ],
+        "summary": "Перегляд згод на отримання відомостей з рахунку (Get consent information request)",
+        "operationId": "03-get-consent-information",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "consentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_unknown — Згода не знайдена\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_UNKNOWN",
+                          "text": "Згода не знайдена",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "01. Робота зі згодами"
+        ],
+        "summary": "Відкликання згоди на отримання відомостей з рахунку (Cancellation/withdrawal of a Consent) ",
+        "operationId": "05-withdraw-consent",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "consentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_unknown — Згода не знайдена\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_UNKNOWN",
+                          "text": "Згода не знайдена",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- consent_invalid — Згода не знайдена або знаходиться у статусі який не можна відкликати",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "consent_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_INVALID",
+                          "text": "Згода не знайдена або знаходиться у статусі який не можна відкликати",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/consents/account-access/{consentId}/status": {
+      "get": {
+        "tags": [
+          "01. Робота зі згодами"
+        ],
+        "summary": "Перегляд статусу згод на отримання відомостей з рахунку (Get consent status request)",
+        "operationId": "04-get-consent-status",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "consentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_unknown — Згода не знайдена\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_UNKNOWN",
+                          "text": "Згода не знайдена",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/accounts": {
+      "get": {
+        "tags": [
+          "02. Отримання відомостей з рахунку"
+        ],
+        "summary": "Отримання ідентифікаторів рахунків (Read account list requests)",
+        "operationId": "getAccountResources",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Consent-ID",
+            "in": "header",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "withBalance",
+            "in": "query",
+            "description": "Читає список доступних рахунків, включаючи баланс, якщо це вказано PSU у відповідній згоді (не використовується в MVP)",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResources"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_invalid — Валідний консент не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_INVALID",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання ресурсів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/accounts/{account-id}/balances": {
+      "get": {
+        "tags": [
+          "02. Отримання відомостей з рахунку"
+        ],
+        "summary": "Отримання балансів рахунків за ідентифікатором (Read balances by account id requests)",
+        "operationId": "getAccountBalance",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Consent-ID",
+            "in": "header",
+            "description": "Id ресурсу, отриманого при створенні згоди",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account-id",
+            "in": "path",
+            "description": "Id рахунку, по якому потрібно отримати баланс.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountBalanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- consent_expired — Згода протермінована\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- consent_invalid — Валідний консент не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "consent_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_INVALID",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_expired": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_INVALID",
+                          "text": "Згода протермінована",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": " - account_not_found — Рахунок не знайдено\n - have_no_balance_rights — Не має право на читання балансів\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "account_not_found": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORBIDDEN_CODE",
+                          "text": "Рахунок не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "have_no_balance_rights": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORBIDDEN_CODE",
+                          "text": "Не має право на читання балансів",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "- balance_service_error — Помилка отримання балансів\n- unable_getting_balance — Не можливо отримати баланс\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "balance_service_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "INTERNAL_SERVER_ERROR",
+                          "text": "Помилка отримання балансів",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "unable_getting_balance": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "INTERNAL_SERVER_ERROR",
+                          "text": "Не можливо отримати баланс. Спробуйте пізніше або зверніться до служби підтримки.",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/accounts/{account-id}/transactions": {
+      "get": {
+        "tags": [
+          "02. Отримання відомостей з рахунку"
+        ],
+        "summary": "Отримати історії платіжних операцій (Read Transaction List)",
+        "operationId": "getAccountTransactions",
+        "parameters": [
+          {
+            "name": "account-id",
+            "in": "path",
+            "description": "Id рахунку, по якому потрібно отримати баланс.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Consent-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "bookingStatus",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booked",
+                "pending",
+                "both",
+                "information"
+              ]
+            }
+          },
+          {
+            "name": "params",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MultiValueMapStringString"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- access_exceeded — Перевищена допустима кількість запитів ресурсу\n- consent_invalid — Згода протермінована\n- parameter_not_consistent — Некоректні параметри для наступного набору елементів\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "access_exceeded": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "ACCESS_EXCEEDED",
+                          "text": "Перевищена допустима кількість запитів ресурсу",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "consent_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "CONSENT_INVALID",
+                          "text": "Згода протермінована",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "parameter_not_consistent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "PARAMETER_NOT_CONSISTENT",
+                          "text": "Некоректні параметри для наступного набору елементів",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": " - account_not_found — Рахунок не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "account_not_found": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Рахунок не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- TPP_not_equal_from_consent — Запит на отримання балансів по консенту прийшов по невідповідному ТПП",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_consent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "- temporarily_unavailable — OpenBanking тимчасово не доступний\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "SERVICE_INVALID",
+                          "text": "Не можливо отримати транзакції. Спробуйте пізніше або зверніться до служби підтримки.у",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/payments/{paymentProduct}": {
+      "post": {
+        "tags": [
+          "03. Робота з переказами"
+        ],
+        "summary": "Ініціювання платіжної операції (Payment Initiation Request)",
+        "operationId": "createPayment",
+        "parameters": [
+          {
+            "name": "paymentProduct",
+            "in": "path",
+            "description": "Тип переказу",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INSTANT_CREDIT_TRANSFERS",
+                "CREDIT_TRANSFERS",
+                "DEFAULT"
+              ]
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-ID",
+            "in": "header",
+            "description": "Ідентифікатор PSU в клієнтському інтерфейсі ASPSP (на MVP0 - це IBAN)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-ID-Type",
+            "in": "header",
+            "description": "Тип PSU-ID фізичної особи в клієнтському інтерфейсі ASPSP (на MVP0 - це IBAN)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IBAN"
+              ]
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-Corporate-ID",
+            "in": "header",
+            "description": "Тип PSU-ID ФОП",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PSU-Corporate-ID-Type",
+            "in": "header",
+            "description": "Ідентифікатор PSU ФОП в клієнтському інтерфейсі ASPSP",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IBAN"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- incorrect_account_number — IncorrectAccountNumber in {0}\n- bad_request_format — Некоректний формат запиту\n- invalid_psu_corporate_id — Переданий PSU-Corporate-ID для платежу по фізичній особі\n- invalid_creditor_id_type — Некоректний тип ідентифікатора платника creditorId\n- invalid_creditor — Некоректні дані отримувача (creditor)\n- bad_request — Некоректний запит\n- service_temporarily_unavailable — OpenBanking тимчасово не доступний.\nЯкщо помилка повториться зверніться в тех. підтримку\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "bad_request": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Некоректний запит",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "service_temporarily_unavailable": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_psu_corporate_id": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Переданий PSU-Corporate-ID для платежу по фізичній особі",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "bad_request_format": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Некоректний формат запиту",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} не заповнено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_creditor_id_type": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Некоректний тип ідентифікатора платника creditorId",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_creditor": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Некоректні дані отримувача (creditor)",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "incorrect_account_number": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "IncorrectAccountNumber in {}",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- unauthorized — Unauthorized\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST_CODE",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- account_not_found — Рахунок не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "account_not_found": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORBIDDEN_CODE",
+                          "text": "Рахунок не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "- internal_server_error — OpenBanking тимчасово не доступний. Якщо помилка повториться\n зверніться в тех. підтримку\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "internal_server_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "INTERNAL_SERVER_ERROR",
+                          "text": "OpenBanking тимчасово не доступний. Якщо помилка повториться зверніться в тех. підтримку",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/payments/{paymentProduct}/{paymentId}/{authorisationCategory}": {
+      "post": {
+        "tags": [
+          "03. Робота з переказами"
+        ],
+        "summary": "Явний старт авторизації переказу (Explicit Start of the Authorisation Process)",
+        "operationId": "authorizePayment",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні переказу",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentProduct",
+            "in": "path",
+            "description": "Тип переказу",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INSTANT_CREDIT_TRANSFERS",
+                "CREDIT_TRANSFERS",
+                "DEFAULT"
+              ]
+            }
+          },
+          {
+            "name": "authorisationCategory",
+            "in": "path",
+            "description": "Використовується у випадку авторизації ресурсу платіжної операції.\nМожливі значення: authorisations.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-ID",
+            "in": "header",
+            "description": "Ідентифікатор PSU в клієнтському інтерфейсі ASPSP (на MVP0 - це IBAN)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "PSU-ID-Type",
+            "in": "header",
+            "description": "Тип PSU-ID фізичної особи в клієнтському інтерфейсі ASPSP (на MVP0 - це IBAN)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IBAN"
+              ]
+            }
+          },
+          {
+            "name": "PSU-IP-Address",
+            "in": "header",
+            "description": "IP-адреса запиту HTTP між PSU і TPP",
+            "required": true
+          },
+          {
+            "name": "PSU-Corporate-ID",
+            "in": "header",
+            "description": "Тип PSU-ID ФОП",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PSU-Corporate-ID-Type",
+            "in": "header",
+            "description": "Ідентифікатор PSU ФОП в клієнтському інтерфейсі ASPSP",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IBAN"
+              ]
+            }
+          },
+          {
+            "name": "Client-SCA-Approach-Preference",
+            "in": "header",
+            "description": "Підхід SCA",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Client-Redirect-URI",
+            "in": "header",
+            "description": "URI ТPP, куди повинен бути направлений потік транзакцій після перенаправлення",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Client-Nok-Redirect-URI",
+            "in": "header",
+            "description": "URI ТPP, куди повинен бути направлений потік транзакцій на цю адресу замість Client-Redirect-URI у разі негативного результату redirect SCA",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAuthorizeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- product_unknown — Платіж не знайдено\n- authorization_invalid_status — Платіж знаходиться в статусі, який не можна авторизувати\n- invalid_payment_product_type — Тип платіжного продукту не відповідає обраному клієнтом\n- sca_already_exists — SCA вже створений\n- parameter_not_consistent — Некоректні дані клієнта\n- authorization_failed — Неможливо авторизувати платіж.\n- sca_invalid — Не можливо авторизувати платіж. Платіж буде відхилено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "sca_invalid": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "SCA_INVALID",
+                          "text": "Не можливо авторизувати платіж. Платіж буде відхилено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "product_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "PRODUCT_UNKNOWN",
+                          "text": "Платіж не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_payment_product_type": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Тип платіжного продукту не відповідає обраному клієнтом",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "authorization_invalid_status": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Платіж знаходиться в статусі, який не можна авторизувати",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "sca_already_exists": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "SCA вже створений",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} не заповнено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "authorization_failed": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Неможливо авторизувати платіж.",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "parameter_not_consistent": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "PARAMETER_NOT_CONSISTENT",
+                          "text": "Некоректні дані клієнта",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- resource_expired — Час для старту авторизації вичерпаний. Платіж відхилений. Код причини AB03\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "resource_expired": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_EXPIRED",
+                          "text": "Час для старту авторизації вичерпаний. Платіж відхилений. Код причини AB03",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- resource_unknown — Платіж не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "resource_unknown": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "RESOURCE_UNKNOWN",
+                          "text": "Платіж не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/payments/{paymentProduct}/{paymentId}/status": {
+      "get": {
+        "tags": [
+          "03. Робота з переказами"
+        ],
+        "summary": "Отримання статусу переказу (Get payment status (status only))",
+        "operationId": "getPaymentStatus",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні переказу",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentProduct",
+            "in": "path",
+            "description": "Тип переказу",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INSTANT_CREDIT_TRANSFERS",
+                "CREDIT_TRANSFERS",
+                "DEFAULT"
+              ]
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSimpleStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- incorrect_product_type — Тип платіжного продукту не відповідає обраному клієнтом\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "incorrect_product_type": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Тип платіжного продукту не відповідає обраному клієнтом",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- TPP_not_equal_from_payment — Запит на отримання балансів по консенту прийшов по невідповідному ТПП\n- product_unknown — Платіж не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_payment": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "PRODUCT_UNKNOWN",
+                          "text": "Платіж не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/payments/{paymentProduct}/{paymentId}": {
+      "get": {
+        "tags": [
+          "03. Робота з переказами"
+        ],
+        "summary": "Отримання повної інформації по переказу (Get payment status (full status response))",
+        "operationId": "getPayment",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "description": "Id ресурсу, отриманого при створенні переказу",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentProduct",
+            "in": "path",
+            "description": "Тип переказу",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INSTANT_CREDIT_TRANSFERS",
+                "CREDIT_TRANSFERS",
+                "DEFAULT"
+              ]
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "description": "UUID запиту, унікальний для виклику, як це визначено ініціюючою стороною",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успішна відповідь",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentFullStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- header_format_error — Header {headerName} не заповнено\n- TPP_error — Помилка визначення AIS НБУ провайдера\n- incorrect_product_type — Тип платіжного продукту не відповідає обраному клієнтом\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Unauthorized",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "header_format_error": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "FORMAT_ERROR",
+                          "text": "Header {headerName} має бути заповненим",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  },
+                  "incorrect_product_type": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "BAD_REQUEST",
+                          "text": "Тип платіжного продукту не відповідає обраному клієнтом",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- TPP_not_equal_from_payment — Запит на отримання балансів по консенту прийшов по невідповідному ТПП\n- product_unknown — Платіж не знайдено\n",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "examples": {
+                  "TPP_not_equal_from_payment": {
+                    "value": {
+                      "apiClientMessages": [
+                        {
+                          "code": "PRODUCT_UNKNOWN",
+                          "text": "Платіж не знайдено",
+                          "category": "ERROR"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Creditor": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 140,
+            "minLength": 0
+          },
+          "creditorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "creditorIdType": {
+            "type": "string",
+            "enum": [
+              "RNRCT",
+              "PSPT",
+              "OT",
+              "UNKN",
+              "USRC",
+              "TRAN",
+              "NA"
+            ]
+          }
+        },
+        "required": [
+          "creditorId",
+          "creditorIdType",
+          "name"
+        ]
+      },
+      "CreditorAccount": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string",
+            "pattern": "[A-Z]{2,2}[0-9]{2,2}[a-zA-Z0-9]{1,30}"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "UAH"
+            ]
+          }
+        },
+        "required": [
+          "iban"
+        ]
+      },
+      "DebtorAccount": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "UAH"
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "iban"
+        ]
+      },
+      "InstructedAmount": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "UAH"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,14}(\\.[0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ]
+      },
+      "PaymentCreateRequest": {
+        "type": "object",
+        "properties": {
+          "debtorAccount": {
+            "$ref": "#/components/schemas/DebtorAccount"
+          },
+          "instructedAmount": {
+            "$ref": "#/components/schemas/InstructedAmount"
+          },
+          "creditorAccount": {
+            "$ref": "#/components/schemas/CreditorAccount"
+          },
+          "creditor": {
+            "$ref": "#/components/schemas/Creditor"
+          },
+          "remittanceInformationUnstructured": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 140,
+              "minLength": 0
+            },
+            "maxItems": 3,
+            "minItems": 3
+          },
+          "paymentSystem": {
+            "type": "string",
+            "enum": [
+              "P2P",
+              "Biplan"
+            ]
+          }
+        },
+        "required": [
+          "creditor",
+          "creditorAccount",
+          "instructedAmount",
+          "remittanceInformationUnstructured"
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentCreateResponse": {
+        "type": "object",
+        "properties": {
+          "transactionStatus": {
+            "type": "string",
+            "enum": [
+              "RCVD",
+              "ACTC",
+              "PDNG",
+              "ACSC",
+              "ACCC",
+              "RJCT"
+            ]
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "get_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        }
+      },
+      "PaymentAuthorizeResponse": {
+        "type": "object",
+        "properties": {
+          "transactionFees": {
+            "type": "string",
+            "pattern": "^[0-9]{1,14}(\\.[0-9]{1,2})?$"
+          },
+          "estimatedTotalAmount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,14}(\\.[0-9]{1,2})?$"
+          },
+          "estimatedInterbankSettlementAmount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,14}(\\.[0-9]{1,2})?$"
+          },
+          "scaStatus": {
+            "type": "string",
+            "enum": [
+              "psuIdentified",
+              "psuAuthenticated",
+              "started",
+              "failed",
+              "finalised"
+            ]
+          },
+          "authorisationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "get_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "psuMessage": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "authorisationId",
+          "get_links",
+          "scaStatus"
+        ]
+      },
+      "Access": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            },
+            "maxItems": 1,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "payments"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string"
+          },
+          "bban": {
+            "type": "string"
+          },
+          "pan": {
+            "type": "string"
+          },
+          "maskedPan": {
+            "type": "string"
+          },
+          "msisdn": {
+            "type": "string"
+          },
+          "typeCode": {
+            "type": "string"
+          },
+          "typeProprietary": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "UAH"
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "iban"
+        ]
+      },
+      "ConsentCreateRequest": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "consentType": {
+            "type": "string",
+            "enum": [
+              "detailed",
+              "global",
+              "aspspManaged",
+              "accountList"
+            ]
+          },
+          "recurringIndicator": {
+            "type": "boolean"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "frequencyPerDay": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 4,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "access",
+          "consentType",
+          "frequencyPerDay",
+          "recurringIndicator"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "accountDetails",
+                "balances",
+                "transactions"
+              ]
+            }
+          }
+        },
+        "required": [
+          "account",
+          "rights"
+        ]
+      },
+      "ConsentCreateResponse": {
+        "type": "object",
+        "properties": {
+          "consentStatus": {
+            "type": "string",
+            "enum": [
+              "received",
+              "rejected",
+              "valid",
+              "partiallyAuthorised",
+              "revokedByPsu",
+              "terminatedByTpp",
+              "replacedByTpp",
+              "expired"
+            ]
+          },
+          "consentId": {
+            "type": "string"
+          },
+          "get_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "psuMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsentAuthorizeResponse": {
+        "type": "object",
+        "properties": {
+          "scaStatus": {
+            "type": "string",
+            "enum": [
+              "psuIdentified",
+              "psuAuthenticated",
+              "started",
+              "failed",
+              "finalised"
+            ]
+          },
+          "authorisationId": {
+            "type": "string"
+          },
+          "get_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "psuMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentFullStatusResponse": {
+        "type": "object",
+        "properties": {
+          "debtorAccount": {
+            "$ref": "#/components/schemas/DebtorAccount"
+          },
+          "instructedAmount": {
+            "$ref": "#/components/schemas/InstructedAmount"
+          },
+          "creditorAccount": {
+            "$ref": "#/components/schemas/CreditorAccount"
+          },
+          "creditor": {
+            "$ref": "#/components/schemas/Creditor"
+          },
+          "remittanceInformationUnstructured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "transactionStatus": {
+            "type": "string",
+            "enum": [
+              "RCVD",
+              "ACTC",
+              "PDNG",
+              "ACSC",
+              "ACCC",
+              "RJCT"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "AB03",
+              "AM04",
+              "AM21",
+              "CN01",
+              "DS0C",
+              "DS0D",
+              "DS0A",
+              "DS04",
+              "TKSP",
+              "TKXP",
+              "BE01",
+              "BE04",
+              "BE05",
+              "BE06",
+              "BE07",
+              "BE08",
+              "BE09",
+              "BE10",
+              "BE11",
+              "BE12",
+              "BE13",
+              "BE14",
+              "BE15",
+              "BE16",
+              "BE17",
+              "BE18",
+              "BE19",
+              "BE20",
+              "BE21",
+              "BE22"
+            ]
+          },
+          "reasonProprietary": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentSimpleStatusResponse": {
+        "type": "object",
+        "properties": {
+          "transactionStatus": {
+            "type": "string",
+            "enum": [
+              "RCVD",
+              "ACTC",
+              "PDNG",
+              "ACSC",
+              "ACCC",
+              "RJCT"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "AB03",
+              "AM04",
+              "AM21",
+              "CN01",
+              "DS0C",
+              "DS0D",
+              "DS0A",
+              "DS04",
+              "TKSP",
+              "TKXP",
+              "BE01",
+              "BE04",
+              "BE05",
+              "BE06",
+              "BE07",
+              "BE08",
+              "BE09",
+              "BE10",
+              "BE11",
+              "BE12",
+              "BE13",
+              "BE14",
+              "BE15",
+              "BE16",
+              "BE17",
+              "BE18",
+              "BE19",
+              "BE20",
+              "BE21",
+              "BE22"
+            ]
+          },
+          "reasonProprietary": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsentResponse": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "consentType": {
+            "type": "string",
+            "enum": [
+              "detailed",
+              "global",
+              "aspspManaged",
+              "accountList"
+            ]
+          },
+          "recurringIndicator": {
+            "type": "boolean"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "frequencyPerDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "consentStatus": {
+            "type": "string",
+            "enum": [
+              "received",
+              "rejected",
+              "valid",
+              "partiallyAuthorised",
+              "revokedByPsu",
+              "terminatedByTpp",
+              "replacedByTpp",
+              "expired"
+            ]
+          }
+        }
+      },
+      "ConsentStatusResponse": {
+        "type": "object",
+        "properties": {
+          "consentStatus": {
+            "type": "string",
+            "enum": [
+              "received",
+              "rejected",
+              "valid",
+              "partiallyAuthorised",
+              "revokedByPsu",
+              "terminatedByTpp",
+              "replacedByTpp",
+              "expired"
+            ]
+          },
+          "psuMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountResource": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "iban": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "UAH"
+            ]
+          }
+        }
+      },
+      "AccountResources": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountResource"
+            }
+          }
+        }
+      },
+      "MultiValueMapStringString": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "properties": {
+          "all": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "writeOnly": true
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountTransactionsResponse": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "transactions": {
+            "$ref": "#/components/schemas/Transactions"
+          },
+          "nextOffset": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CardTransaction": {
+        "type": "object",
+        "properties": {
+          "transactionDateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "merchantCategoryCode": {
+            "type": "string"
+          }
+        }
+      },
+      "Debtor": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TranDetails": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string"
+          },
+          "transactionFee": {
+            "type": "number"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "creditorAccount": {},
+          "debtorAccount": {
+            "type": "string"
+          },
+          "remittanceInformationUnstructured": {
+            "type": "string"
+          },
+          "additionalTransactionInformation": {
+            "type": "string"
+          },
+          "bankTransactionCodeProprietary": {
+            "type": "string"
+          },
+          "transactionAmount": {
+            "$ref": "#/components/schemas/TransactionAmount"
+          },
+          "cardTransaction": {
+            "$ref": "#/components/schemas/CardTransaction"
+          },
+          "creditor": {},
+          "debtor": {
+            "$ref": "#/components/schemas/Debtor"
+          }
+        }
+      },
+      "TransactionAmount": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "UAH"
+            ]
+          }
+        }
+      },
+      "Transactions": {
+        "type": "object",
+        "properties": {
+          "booked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranDetails"
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranDetails"
+            }
+          }
+        }
+      },
+      "AccountBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Balance"
+            }
+          }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "balanceAmount": {
+            "$ref": "#/components/schemas/BalanceAmount"
+          },
+          "balanceType": {
+            "type": "string",
+            "enum": [
+              "interimAvailable"
+            ]
+          }
+        }
+      },
+      "BalanceAmount": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "UAH"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}
